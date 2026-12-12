@@ -1,5 +1,4 @@
-#@ load("@ytt:data", "data")
-#@ host = "mcp-email." + data.values.mcpEmail.tailnetDomain
+#@ host = "mcp-email.home.grogscave.net"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -12,7 +11,7 @@ metadata:
 data:
   MCP_HOST: "0.0.0.0"
   MCP_PORT: "8000"
-  #! DNS-rebinding protection: must list the Host header the Tailscale proxy forwards.
+  #! DNS-rebinding protection: must list the Host header Traefik forwards.
   MCP_ALLOWED_HOSTS: #@ host + ",mcp-email"
   MCP_ALLOWED_ORIGINS: #@ "https://" + host
   #! Read, draft, organize and send. No delete/append. Recipients are limited by
