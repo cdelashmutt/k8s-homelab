@@ -1,0 +1,7 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-email
+  annotations:
+    kapp.k14s.io/change-group: mcp-email-namespace
