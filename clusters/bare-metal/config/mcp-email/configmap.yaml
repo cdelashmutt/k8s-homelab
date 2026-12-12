@@ -1,0 +1,21 @@
+#@ load("@ytt:data", "data")
+#@ host = "mcp-email." + data.values.mcpEmail.tailnetDomain
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-email
+  namespace: mcp-email
+  annotations:
+    kapp.k14s.io/change-group: mcp-email-config
+    kapp.k14s.io/change-rule: "upsert after upserting mcp-email-namespace"
+data:
+  MCP_HOST: "0.0.0.0"
+  MCP_PORT: "8000"
+  #! DNS-rebinding protection: must list the Host header the Tailscale proxy forwards.
+  MCP_ALLOWED_HOSTS: #@ host + ",mcp-email"
+  MCP_ALLOWED_ORIGINS: #@ "https://" + host
+  #! Read, draft, organize and send. No delete/append. Recipients are limited by
+  #! MCP_EMAIL_SERVER_ALLOWED_RECIPIENTS (see secret.yaml).
+  MCP_EMAIL_SERVER_ALLOWED_MUTATIONS: "draft,organize,send"
+  HOME: /tmp

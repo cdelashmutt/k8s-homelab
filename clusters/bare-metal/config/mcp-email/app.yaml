@@ -1,0 +1,116 @@
+---
+apiVersion: kappctrl.k14s.io/v1alpha1
+kind: App
+metadata:
+  name: mcp-email
+  namespace: bootstrap
+  annotations:
+    kapp.k14s.io/change-group: mcp-email
+    kapp.k14s.io/change-rule.0: "upsert after upserting mcp-email-namespace"
+    kapp.k14s.io/change-rule.1: "upsert after upserting mcp-email-secret"
+    kapp.k14s.io/change-rule.2: "upsert after upserting mcp-email-config"
+spec:
+  serviceAccountName: bootstrap
+  syncPeriod: 10m
+  fetch:
+  - inline:
+      paths:
+        mcp-email.yaml: |
+          ---
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: mcp-email
+            namespace: mcp-email
+            labels:
+              app: mcp-email
+          spec:
+            replicas: 1
+            strategy:
+              type: Recreate
+            selector:
+              matchLabels:
+                app: mcp-email
+            template:
+              metadata:
+                labels:
+                  app: mcp-email
+              spec:
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 1000
+                  runAsGroup: 1000
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: mcp-email
+                    image: ghcr.io/wh1isper/mcp-email-server:1.20.1
+                    args: ["streamable-http"]
+                    ports:
+                      - name: http
+                        containerPort: 8000
+                    envFrom:
+                      - configMapRef:
+                          name: mcp-email
+                      - secretRef:
+                          name: mcp-email
+                    readinessProbe:
+                      tcpSocket:
+                        port: http
+                      periodSeconds: 15
+                    livenessProbe:
+                      tcpSocket:
+                        port: http
+                      periodSeconds: 30
+                    resources:
+                      requests:
+                        cpu: 50m
+                        memory: 128Mi
+                      limits:
+                        memory: 512Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
+                    volumeMounts:
+                      - name: tmp
+                        mountPath: /tmp
+                volumes:
+                  - name: tmp
+                    emptyDir: {}
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: mcp-email
+            namespace: mcp-email
+          spec:
+            selector:
+              app: mcp-email
+            ports:
+              - name: http
+                port: 80
+                targetPort: http
+          ---
+          # Tailnet-only on purpose: the server has NO authentication of its own, so
+          # the tailnet is the auth boundary. Do NOT add tailscale.com/funnel here.
+          apiVersion: networking.k8s.io/v1
+          kind: Ingress
+          metadata:
+            name: mcp-email
+            namespace: mcp-email
+          spec:
+            ingressClassName: tailscale
+            defaultBackend:
+              service:
+                name: mcp-email
+                port:
+                  name: http
+            tls:
+              - hosts:
+                  - mcp-email
+  template:
+  - ytt: {}
+  deploy:
+  - kapp: {}
