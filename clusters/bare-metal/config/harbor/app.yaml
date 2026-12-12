@@ -14,7 +14,7 @@ spec:
   fetch:
   - helmChart:
       name: harbor
-      version: 1.19.5
+      version: 1.20.0
       repository:
         url: https://helm.goharbor.io
   template:
