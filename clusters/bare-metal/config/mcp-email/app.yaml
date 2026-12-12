@@ -93,24 +93,56 @@ spec:
                 port: 80
                 targetPort: http
           ---
-          # Tailnet-only on purpose: the server has NO authentication of its own, so
-          # the tailnet is the auth boundary. Do NOT add tailscale.com/funnel here.
+          # Traefik basicAuth in front of the (unauthenticated) MCP server.
+          apiVersion: traefik.io/v1alpha1
+          kind: Middleware
+          metadata:
+            name: basic-auth
+            namespace: mcp-email
+          spec:
+            basicAuth:
+              secret: mcp-email-basic-auth
+              removeHeader: true
+          ---
+          # LAN-only via Traefik. NOTE: the server has no authentication of its own,
+          # so access is enforced by the basic-auth Middleware above. Keep it off Funnel,
+          # port-forwards and any public DNS.
           apiVersion: networking.k8s.io/v1
           kind: Ingress
           metadata:
             name: mcp-email
             namespace: mcp-email
+            annotations:
+              traefik.ingress.kubernetes.io/router.middlewares: mcp-email-basic-auth@kubernetescrd
           spec:
-            ingressClassName: tailscale
-            defaultBackend:
-              service:
-                name: mcp-email
-                port:
-                  name: http
+            ingressClassName: traefik
+            rules:
+            - host: mcp-email.home.grogscave.net
+              http:
+                paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: mcp-email
+                      port:
+                        name: http
             tls:
-              - hosts:
-                  - mcp-email
+            - secretName: wildcard-tls
+              hosts:
+              - mcp-email.home.grogscave.net
   template:
-  - ytt: {}
+  - ytt:
+      inline:
+        paths:
+          secretimports.yaml: |
+            ---
+            apiVersion: secretgen.carvel.dev/v1alpha1
+            kind: SecretImport
+            metadata:
+              name: wildcard-tls
+              namespace: mcp-email
+            spec:
+              fromNamespace: cert-manager
   deploy:
   - kapp: {}
