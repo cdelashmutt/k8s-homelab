@@ -110,6 +110,7 @@ spec:
                   - adguard
                   - longhorn-system
                   - rpg-library
+                  - mcp-email
             #@yaml/text-templated-strings
             overlays/lets-encrypt.yaml: |
               ---
